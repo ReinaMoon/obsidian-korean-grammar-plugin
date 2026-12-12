@@ -161,6 +161,40 @@ function cleanDictionaryWord(word: string): string {
   return stripOuterPunctuation(word.trim());
 }
 
+const EXCEPTION_PARTICLE_EXACT =
+  /^(?:이|가|은|는|을|를|의|에|에서|에게|한테|께서|께|로|으로|와|과|도|만|부터|까지|쯤|이랑|랑|이나|나|밖에|조차|마저)$/;
+const EXCEPTION_PARTICLE_PREFIX =
+  /^(?:은|는|을|를|의|에|에서|에게|한테|께서|께|로|으로|와|과|도|만|부터|까지|쯤|이랑|랑|이나|나|밖에|조차|마저)/;
+const EXCEPTION_ENDING = /^(?:이다|입니다|이에요|인가|라고|라는|란|이든|든지|이라도)/;
+
+function isExceptionBoundary(char: string | undefined): boolean {
+  if (char === undefined) return true;
+  return /\s/.test(char) || /[,.?!…()\u005B\]{}<>"'“”‘’「」『』:;/-]/.test(char);
+}
+
+function hasExceptionContinuation(text: string): boolean {
+  return EXCEPTION_PARTICLE_EXACT.test(text)
+    || EXCEPTION_PARTICLE_PREFIX.test(text)
+    || EXCEPTION_ENDING.test(text);
+}
+
+function isDictionaryException(original: string, word: string): boolean {
+  const text = original.trim();
+  if (!word) return false;
+  if (text === word) return true;
+
+  let index = text.indexOf(word);
+  while (index >= 0) {
+    const before = index > 0 ? text[index - 1] : undefined;
+        const afterIndex = index + word.length;
+        const after = afterIndex < text.length ? text[afterIndex] : undefined;
+    if (isExceptionBoundary(before) && isExceptionBoundary(after)) return true;
+    if (isExceptionBoundary(before) && hasExceptionContinuation(text.slice(afterIndex))) return true;
+    index = text.indexOf(word, index + 1);
+  }
+  return false;
+}
+
 function parseDictionaryWords(text: string): string[] {
   const trimmed = text.trim();
   if (trimmed.startsWith('[')) {
@@ -170,7 +204,7 @@ function parseDictionaryWords(text: string): string[] {
         return parsed
           .filter((item): item is string => typeof item === 'string')
           .map((item) => cleanDictionaryWord(item))
-                  .filter(Boolean);
+          .filter(Boolean);
       }
     } catch {
       // Fall through to line/comma parsing.
@@ -182,6 +216,67 @@ function parseDictionaryWords(text: string): string[] {
     for (const part of line.split(',')) {
       const cleaned = cleanDictionaryWord(part);
       if (cleaned) words.push(cleaned);
+    }
+  }
+  return words;
+}
+
+function stripMarkdownFrontmatter(text: string): string {
+  const match = /^---\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)\r?\n?/.exec(text);
+  return match ? text.slice(match[0].length) : text;
+}
+
+function parseMarkdownDictionaryWords(text: string): string[] {
+  const withoutFrontmatter = stripMarkdownFrontmatter(text).replace(/<!--[\s\S]*?-->/g, '');
+  const trimmed = withoutFrontmatter.trim();
+  if (trimmed.startsWith('[')) {
+    try {
+      const parsed: unknown = JSON.parse(trimmed);
+      if (Array.isArray(parsed)) {
+        return parsed
+          .filter((item): item is string => typeof item === 'string')
+          .map((item) => cleanDictionaryWord(item))
+          .filter(Boolean);
+      }
+    } catch {
+      // Fall through to line/comma parsing.
+    }
+  }
+
+  const words: string[] = [];
+  let inCodeFence = false;
+  for (const rawLine of withoutFrontmatter.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    if (/^```|^~~~/.test(line)) {
+      inCodeFence = !inCodeFence;
+      continue;
+    }
+    if (inCodeFence) continue;
+    if (/^#{1,6}\s/.test(line)) continue;
+    if (/^(?:-{3,}|\*{3,}|_{3,})$/.test(line)) continue;
+    if (/^\|/.test(line)) continue;
+    if (/^[-*+]$/.test(line) || /^\d+[.)]$/.test(line)) continue;
+
+    let working = line;
+    working = working.replace(/^\s*[-*+]\s+/, '');
+    working = working.replace(/^\s*\d+[.)]\s+/, '');
+    working = working.replace(/^\s*\[[ xX]\]\s+/, '');
+    working = working.replace(/^\s*>\s?/, '');
+    working = working.replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1');
+    working = working.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1');
+    working = working.replace(/`([^`]*)`/g, '$1');
+    working = working.replace(/\*\*([^*]+)\*\*/g, '$1');
+    working = working.replace(/__([^_]+)__/g, '$1');
+    working = working.replace(/\*([^*]+)\*/g, '$1');
+    working = working.replace(/~~([^~]+)~~/g, '$1');
+    if (/^https?:\/\//i.test(working)) continue;
+
+    const cleaned = cleanDictionaryWord(working);
+    if (!cleaned) continue;
+    for (const part of cleaned.split(',')) {
+      const cleanPart = cleanDictionaryWord(part);
+      if (cleanPart) words.push(cleanPart);
     }
   }
   return words;
@@ -658,11 +753,11 @@ class ExceptionDictionaryPickerModal extends Modal {
     this.titleEl.setText('예외 사전 불러오기');
     const content = this.contentEl.createDiv();
     const files = this.app.vault.getFiles()
-      .filter((file) => /\.(txt|csv|json)$/i.test(file.path))
-      .sort((a, b) => a.path.localeCompare(b.path));
+          .filter((file) => /\.(md|txt|csv|json)$/i.test(file.path))
+          .sort((a, b) => a.path.localeCompare(b.path));
 
-    if (files.length === 0) {
-      content.createEl('p', { text: '사용할 수 있는 .txt, .csv, .json 파일이 없습니다.' });
+        if (files.length === 0) {
+          content.createEl('p', { text: '사용할 수 있는 .md, .txt, .csv, .json 파일이 없습니다.' });
     } else {
       content.createEl('p', { text: '연결할 파일을 선택하세요.' });
       const list = content.createDiv({ cls: 'moonkata-exception-file-list' });
@@ -697,39 +792,39 @@ class CreateExceptionDictionaryModal extends Modal {
   onOpen(): void {
     this.titleEl.setText('예외 사전 새로 만들기');
     const content = this.contentEl.createDiv();
-    content.createEl('p', { text: '새 예외 사전 파일을 만들고 현재 노트에 연결합니다.' });
+    content.createEl('p', { text: '새 예외 사전(.md) 파일을 만들고 현재 노트에 연결합니다.' });
 
-    content.createEl('label', { text: '파일 이름', cls: 'moonkata-modal-label' });
-        const input = content.createEl('input', {
-          type: 'text',
-          cls: 'moonkata-modal-input',
-          placeholder: '예외사전.txt',
-        });
-        input.value = this.defaults.name;
+        content.createEl('label', { text: '파일 이름', cls: 'moonkata-modal-label' });
+            const input = content.createEl('input', {
+              type: 'text',
+              cls: 'moonkata-modal-input',
+              placeholder: '예외사전.md',
+            });
+            input.value = this.defaults.name;
 
-    const buttons = content.createDiv({ cls: 'modal-button-container' });
-    new ButtonComponent(buttons).setButtonText('만들기').setCta().onClick(() => {
-      let name = input.value.trim();
-      if (!name) {
-        new Notice('파일 이름을 입력해 주세요.');
-        return;
-      }
-      if (!/\.(txt|csv|json)$/i.test(name)) name = `${name}.txt`;
-      const path = normalizePath(this.defaults.folder ? `${this.defaults.folder}/${name}` : name);
-      if (this.app.vault.getAbstractFileByPath(path)) {
-        new Notice('같은 이름의 파일이 이미 있습니다.');
-        return;
-      }
-      void this.app.vault.create(path, '\n').then(() => {
-        this.close();
-        this.onCreated(path);
-        void this.app.workspace.openLinkText(path, '', true);
-      }).catch((error) => {
-        console.error('MoonKata 예외 사전 파일 생성 실패:', error);
-        new Notice('예외 사전 파일을 만들지 못했습니다.');
-      });
-    });
-    new ButtonComponent(buttons).setButtonText('취소').onClick(() => this.close());
+            const buttons = content.createDiv({ cls: 'modal-button-container' });
+            new ButtonComponent(buttons).setButtonText('만들기').setCta().onClick(() => {
+              let name = input.value.trim();
+              if (!name) {
+                new Notice('파일 이름을 입력해 주세요.');
+                return;
+              }
+              if (!/\.(md|txt|csv|json)$/i.test(name)) name = `${name}.md`;
+              const path = normalizePath(this.defaults.folder ? `${this.defaults.folder}/${name}` : name);
+              if (this.app.vault.getAbstractFileByPath(path)) {
+                new Notice('같은 이름의 파일이 이미 있습니다.');
+                return;
+              }
+              void this.app.vault.create(path, '# 예외 사전\n\n<!-- 한 줄에 단어 하나씩 적으세요. -->\n').then(() => {
+                this.close();
+                this.onCreated(path);
+                void this.app.workspace.openLinkText(path, '', true);
+              }).catch((error) => {
+                console.error('MoonKata 예외 사전 파일 생성 실패:', error);
+                new Notice('예외 사전 파일을 만들지 못했습니다.');
+              });
+            });
+            new ButtonComponent(buttons).setButtonText('취소').onClick(() => this.close());
   }
 
   onClose(): void {
@@ -781,7 +876,7 @@ class MoonKataSpellerView extends ItemView {
         if (first instanceof TFile) folder = first.parent?.path ?? currentFolder;
       }
       const base = this.plugin.activeTargetTitle || '노트';
-      return { folder, name: `예외사전_${base}.txt` };
+      return { folder, name: `예외사전_${base}.md` };
     }
 
     private async openExceptionDictionaryModal(): Promise<void> {
@@ -821,7 +916,7 @@ class MoonKataSpellerView extends ItemView {
       const first = this.plugin.app.vault.getAbstractFileByPath(firstPath);
       const folder = first instanceof TFile ? first.parent?.path ?? '' : '';
       const base = this.plugin.activeTargetTitle || '노트';
-      const name = `예외사전_통합_${base}.txt`;
+      const name = `예외사전_통합_${base}.md`;
       const combinedPath = normalizePath(folder ? `${folder}/${name}` : name);
       const sections: string[] = ['# 예외 사전 통합 목록', ''];
       let missing = 0;
@@ -1018,6 +1113,16 @@ class MoonKataSpellerView extends ItemView {
       this.plugin.refreshEditorUnderlines();
     });
     underlineLabel.createSpan({ text: '본문 밑줄' });
+
+    const nativeLabel = optionsRow.createEl('label', { cls: 'moonkata-checkbox-label' });
+    const nativeCheckbox = nativeLabel.createEl('input', { type: 'checkbox' });
+    nativeCheckbox.checked = this.plugin.getNativeSpellcheckEnabled();
+    nativeCheckbox.addEventListener('change', () => {
+      void this.plugin.toggleNativeSpellcheck().then((ok) => {
+        if (!ok) nativeCheckbox.checked = this.plugin.getNativeSpellcheckEnabled();
+      });
+    });
+    nativeLabel.createSpan({ text: 'Obsidian 맞춤법' });
 
     if (this.plugin.isChecking) {
       const progressWrap = header.createDiv('moonkata-progress');
@@ -1442,10 +1547,18 @@ export default class MoonKataSpellerPlugin extends Plugin {
     });
 
     this.addCommand({
-      id: 'open-speller-view',
-      name: '글고침 교정 사이드바 열기',
-      callback: () => this.activateView(),
-    });
+          id: 'open-speller-view',
+          name: '글고침 교정 사이드바 열기',
+          callback: () => this.activateView(),
+        });
+
+        this.addCommand({
+          id: 'toggle-native-spellcheck',
+          name: 'Obsidian 맞춤법 검사 켜기/끄기',
+          callback: () => {
+            void this.toggleNativeSpellcheck();
+          },
+        });
 
     // Left sidebar file explorer context menu (single file or folder)
     this.registerEvent(
@@ -1553,13 +1666,66 @@ export default class MoonKataSpellerPlugin extends Plugin {
   }
 
   refreshView(): void {
-    const leaf = this.app.workspace.getLeavesOfType(VIEW_TYPE_SPELLER)[0];
-    if (leaf && leaf.view instanceof MoonKataSpellerView) {
-      leaf.view.render();
+      const leaf = this.app.workspace.getLeavesOfType(VIEW_TYPE_SPELLER)[0];
+      if (leaf && leaf.view instanceof MoonKataSpellerView) {
+        leaf.view.render();
+      }
     }
-  }
 
-  private resolveTargetMarkdownView(): MarkdownView | null {
+    getNativeSpellcheckEnabled(): boolean {
+      const vault = this.app.vault as unknown as {
+        config?: Record<string, unknown>;
+        getConfig?: (key: string) => unknown;
+      };
+      const config = vault.config;
+      const value =
+        vault.getConfig?.('spellcheck') ??
+        config?.spellcheck ??
+        config?.spellCheck;
+      return value !== false;
+    }
+
+    async setNativeSpellcheckEnabled(enabled: boolean): Promise<boolean> {
+      const vault = this.app.vault as unknown as {
+        setConfig?: (key: string, value: unknown) => unknown;
+        config?: Record<string, unknown>;
+      };
+
+      try {
+        if (typeof vault.setConfig === 'function') {
+          const result = vault.setConfig('spellcheck', enabled);
+          if (result && typeof (result as Promise<unknown>).then === 'function') {
+                      await (result as Promise<unknown>);
+                    }
+        } else if (vault.config) {
+          vault.config.spellcheck = enabled;
+        } else {
+          new Notice('Obsidian 맞춤법 설정을 변경할 수 없습니다.');
+          return false;
+        }
+      } catch {
+        new Notice('Obsidian 맞춤법 설정을 변경하지 못했습니다.');
+        return false;
+      }
+
+      await new Promise((resolve) => window.setTimeout(resolve, 100));
+      const actual = this.getNativeSpellcheckEnabled();
+      if (actual !== enabled) {
+        new Notice(`Obsidian 맞춤법 설정을 변경하지 못했습니다. 현재: ${actual ? '켜짐' : '꺼짐'}`);
+        return false;
+      }
+
+      this.refreshEditorUnderlines();
+      this.refreshView();
+      new Notice(`Obsidian 맞춤법 검사 ${enabled ? '켜짐' : '꺼짐'}`);
+      return true;
+    }
+
+    async toggleNativeSpellcheck(): Promise<boolean> {
+      return this.setNativeSpellcheckEnabled(!this.getNativeSpellcheckEnabled());
+    }
+
+    private resolveTargetMarkdownView(): MarkdownView | null {
     const active = this.app.workspace.getActiveViewOfType(MarkdownView);
     if (active) {
       if (active.file) {
@@ -1582,33 +1748,31 @@ export default class MoonKataSpellerPlugin extends Plugin {
   }
 
   getVisibleErrorsForFile(filePath: string | null): SpellErrorItem[] {
-    if (!filePath) return [];
-    const list = this.errorsByFile.get(filePath) ?? [];
-    const globalDict = new Set(this.settings.customDictionary.map((w) => cleanDictionaryWord(w)));
-        const fileDict = new Set<string>();
-        for (const word of this.settings.perFileDictionary[filePath] ?? []) {
-          fileDict.add(cleanDictionaryWord(word));
-        }
-        for (const dictionaryPath of this.settings.perFileDictionaryFiles[filePath] ?? []) {
-          for (const word of this.dictionaryFileWords.get(dictionaryPath) ?? []) {
-            fileDict.add(word);
-          }
-        }
-
-    return list.filter((err) => {
-      if (this.settings.excludeDialogue && err.inDialogue) return false;
-      const core = stripOuterPunctuation(err.original);
-      if (
-        globalDict.has(err.original.trim()) ||
-        (core && globalDict.has(core)) ||
-        fileDict.has(err.original.trim()) ||
-        (core && fileDict.has(core))
-      ) {
-        return false;
+      if (!filePath) return [];
+      const list = this.errorsByFile.get(filePath) ?? [];
+      const globalDict = new Set(this.settings.customDictionary.map((word) => cleanDictionaryWord(word)));
+      const fileDict = new Set<string>();
+      for (const word of this.settings.perFileDictionary[filePath] ?? []) {
+        fileDict.add(cleanDictionaryWord(word));
       }
-      return true;
-    });
-  }
+      for (const dictionaryPath of this.settings.perFileDictionaryFiles[filePath] ?? []) {
+        for (const word of this.dictionaryFileWords.get(dictionaryPath) ?? []) {
+          fileDict.add(word);
+        }
+      }
+
+      const matchesDictionary = (text: string, dictionary: Set<string>): boolean =>
+        Array.from(dictionary).some((word) => isDictionaryException(text, word));
+
+      return list.filter((err) => {
+        if (this.settings.excludeDialogue && err.inDialogue) return false;
+        const core = stripOuterPunctuation(err.original);
+        const candidates = [err.original.trim(), core].filter((text) => text.length > 0);
+        return !candidates.some(
+          (text) => matchesDictionary(text, globalDict) || matchesDictionary(text, fileDict),
+        );
+      });
+    }
 
   getBatchRecords(): FileCheckRecord[] {
     return Array.from(this.batchRecords.values());
@@ -2200,9 +2364,12 @@ export default class MoonKataSpellerPlugin extends Plugin {
         continue;
       }
       try {
-        const text = await this.app.vault.read(file);
-        this.dictionaryFileWords.set(path, parseDictionaryWords(text));
-      } catch (error) {
+              const text = await this.app.vault.read(file);
+              const words = file.extension.toLowerCase() === 'md'
+                ? parseMarkdownDictionaryWords(text)
+                : parseDictionaryWords(text);
+              this.dictionaryFileWords.set(path, words);
+            } catch (error) {
         this.dictionaryFileWords.delete(path);
         console.error('MoonKata 예외 사전 파일을 읽지 못했습니다:', path, error);
       }

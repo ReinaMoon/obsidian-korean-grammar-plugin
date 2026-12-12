@@ -1,6 +1,6 @@
 {
   "name": "moonkata-speller",
-    "version": "1.2.1",
+  "version": "1.2.4",
   "description": "한국어 소설·장문 노트를 자동 분할해 맞춤법과 띄어쓰기를 일괄 검사하고 본문 밑줄과 원클릭 교정을 제공하는 옵시디언 데스크탑 플러그인",
   "main": "main.js",
   "type": "module",
