@@ -1,0 +1,380 @@
+.moonkata-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 12px;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--text-normal);
+}
+
+.moonkata-header {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.moonkata-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.moonkata-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-normal);
+}
+
+.moonkata-meta {
+  font-size: 12px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.moonkata-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.moonkata-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 5px 9px;
+  font-size: 12px;
+  font-weight: 500;
+  border-radius: 6px;
+  border: 1px solid var(--background-modifier-border);
+  background-color: var(--interactive-normal);
+  color: var(--text-normal);
+  cursor: pointer;
+}
+
+.moonkata-btn:hover:not(:disabled) {
+  background-color: var(--interactive-hover);
+}
+
+.moonkata-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.moonkata-btn-primary {
+  background-color: var(--interactive-accent);
+  color: var(--text-on-accent);
+  border-color: transparent;
+}
+
+.moonkata-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+  background-color: var(--interactive-accent);
+}
+
+.moonkata-btn-danger {
+  background-color: var(--background-modifier-error);
+  color: #ffffff;
+  border-color: transparent;
+}
+
+.moonkata-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  flex: 0 0 auto;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background-color: var(--interactive-normal);
+  color: var(--text-normal);
+  cursor: pointer;
+}
+
+.moonkata-icon-btn:hover:not(:disabled) {
+  background-color: var(--interactive-hover);
+}
+
+.moonkata-icon-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.moonkata-punct-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  background-color: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+}
+
+.moonkata-punct-title {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-normal);
+}
+
+.moonkata-punct-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.moonkata-select {
+  flex: 1;
+  font-size: 12px;
+  padding: 3px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--background-modifier-border);
+  background-color: var(--background-primary);
+  color: var(--text-normal);
+}
+
+.moonkata-options {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.moonkata-checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.moonkata-filters {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  background-color: var(--background-secondary);
+  border-radius: 6px;
+}
+
+.moonkata-filter-btn {
+  flex: 1;
+  padding: 4px 6px;
+  font-size: 11px;
+  font-weight: 500;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.moonkata-filter-btn.is-active {
+  background-color: var(--background-primary);
+  color: var(--text-normal);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.moonkata-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.moonkata-progress-track {
+  height: 5px;
+  width: 100%;
+  border-radius: 999px;
+  background-color: var(--background-secondary);
+  overflow: hidden;
+}
+
+.moonkata-progress-fill {
+  height: 100%;
+  background-color: var(--interactive-accent);
+  transition: width 150ms ease;
+}
+
+.moonkata-list {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-right: 2px;
+}
+
+.moonkata-empty {
+  padding: 28px 12px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.6;
+}
+
+.moonkata-summary-banner {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.moonkata-summary-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-normal);
+}
+
+.moonkata-card {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background-color: var(--background-primary);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.moonkata-card:hover,
+.moonkata-card.is-selected-file {
+  border-color: var(--interactive-accent);
+}
+
+.moonkata-card.is-resolved {
+  opacity: 0.6;
+}
+
+.moonkata-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.moonkata-type-spell {
+  color: #e11d48;
+  font-weight: 600;
+}
+
+.moonkata-type-space {
+  color: #059669;
+  font-weight: 600;
+}
+
+.moonkata-type-doubt {
+  color: #d97706;
+  font-weight: 600;
+}
+
+.moonkata-diff {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.moonkata-orig {
+  text-decoration: line-through;
+  color: var(--text-muted);
+  background-color: var(--background-secondary);
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.moonkata-sugg {
+  font-weight: 600;
+  color: var(--text-normal);
+  background-color: hsla(var(--accent-h), var(--accent-s), var(--accent-l), 0.14);
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.moonkata-help {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.moonkata-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.moonkata-card-btn-group {
+  display: flex;
+  gap: 5px;
+}
+
+/* Editor inline wavy underlines */
+.cm-line .moonkata-underline-spell {
+  text-decoration: underline wavy #e11d48;
+  text-underline-offset: 4px;
+  background-color: rgba(225, 29, 72, 0.08);
+  border-radius: 2px;
+}
+
+.cm-line .moonkata-underline-space {
+  text-decoration: underline wavy #059669;
+  text-underline-offset: 4px;
+  background-color: rgba(5, 150, 105, 0.08);
+  border-radius: 2px;
+}
+
+.cm-line .moonkata-underline-doubt {
+  text-decoration: underline wavy #d97706;
+  text-underline-offset: 4px;
+  background-color: rgba(217, 119, 6, 0.08);
+  border-radius: 2px;
+}
+
+.moonkata-btn-full {
+  width: 100%;
+}
+
+.moonkata-status-label {
+  align-self: center;
+}
+
+.moonkata-exception-file-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 40vh;
+  margin: 8px 0;
+  overflow-y: auto;
+}
+
+.moonkata-exception-file {
+  text-align: left;
+}
+
+.moonkata-modal-input {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 6px 0 10px;
+}
+
+.moonkata-modal-label {
+  display: block;
+}
