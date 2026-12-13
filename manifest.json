@@ -1,7 +1,7 @@
 {
 	"id": "moonkata-speller",
 	"name": "MoonKata Korean Spellchecker",
-	"version": "1.3.0",
+	"version": "1.3.2",
 	"minAppVersion": "1.7.2",
 	"description": "Check Korean spelling and spacing in long notes and whole folders, with inline underlines, exception dictionaries, punctuation unification, and automatic backups.",
 	"author": "MoonKata",

@@ -1225,7 +1225,7 @@ class MoonKataSpellerView extends ItemView {
 
     for (const item of filtered) {
       const card = list.createDiv(`moonkata-card ${item.status !== 'pending' ? 'is-resolved' : ''}`);
-      card.addEventListener('click', () => this.plugin.focusErrorInEditor(item));
+      card.addEventListener('click', () => void this.plugin.focusErrorInEditor(item));
 
       const top = card.createDiv('moonkata-card-top');
       const leftMeta = top.createDiv();
@@ -1265,7 +1265,7 @@ class MoonKataSpellerView extends ItemView {
           text: t('applyFix'),
           cls: 'moonkata-btn moonkata-btn-primary',
         });
-        acceptBtn.addEventListener('click', () => this.plugin.applySingleError(item));
+        acceptBtn.addEventListener('click', () => void this.plugin.applySingleError(item));
 
         const ignoreBtn = leftBtns.createEl('button', {
           text: t('ignore'),
@@ -2218,9 +2218,33 @@ export default class MoonKataSpellerPlugin extends Plugin {
     }
   }
 
-  focusErrorInEditor(item: SpellErrorItem): void {
-    const mdView = this.resolveTargetMarkdownView();
-    if (!mdView) return;
+  private async getMarkdownViewForFile(filePath: string): Promise<MarkdownView | null> {
+    const active = this.app.workspace.getActiveViewOfType(MarkdownView);
+    if (active?.file?.path === filePath) return active;
+
+    const file = this.app.vault.getAbstractFileByPath(filePath);
+    if (!(file instanceof TFile)) return null;
+
+    const leaf = this.app.workspace.getLeavesOfType('markdown').find(
+      (l) => l.view instanceof MarkdownView && l.view.file?.path === filePath
+    );
+    if (leaf) {
+      await this.app.workspace.revealLeaf(leaf);
+      return leaf.view as MarkdownView;
+    }
+
+    await this.app.workspace.openLinkText(filePath, '', false);
+    const opened = this.app.workspace.getActiveViewOfType(MarkdownView);
+    return opened?.file?.path === filePath ? opened : null;
+  }
+
+  async focusErrorInEditor(item: SpellErrorItem): Promise<void> {
+    const mdView = await this.getMarkdownViewForFile(item.filePath);
+    if (!mdView) {
+      new Notice(t('noteNotOpen'));
+      return;
+    }
+
     const editor = mdView.editor;
     const fromPos = editor.offsetToPos(item.globalStart);
     const toPos = editor.offsetToPos(item.globalEnd);
@@ -2228,9 +2252,9 @@ export default class MoonKataSpellerPlugin extends Plugin {
     editor.scrollIntoView({ from: fromPos, to: toPos }, true);
   }
 
-  applySingleError(item: SpellErrorItem): void {
-    const mdView = this.resolveTargetMarkdownView();
-    if (!mdView || mdView.file?.path !== item.filePath) {
+  async applySingleError(item: SpellErrorItem): Promise<void> {
+    const mdView = await this.getMarkdownViewForFile(item.filePath);
+    if (!mdView) {
       new Notice(t('noteNotOpen'));
       return;
     }
@@ -2264,6 +2288,8 @@ export default class MoonKataSpellerPlugin extends Plugin {
 
     this.refreshEditorUnderlines();
     this.refreshView();
+    await this.focusErrorInEditor(item);
+    new Notice(t('appliedToNote'));
   }
 
   async applyAllVisible(): Promise<void> {
