@@ -4,6 +4,14 @@
 
 ☕ [Buy Me a Coffee](https://buymeacoffee.com/moonju)에서 이 플러그인을 후원할 수 있습니다. (선택 사항)
 
+## 미리 보기
+
+### 본문 맞춤법 검사 · 인라인 물결 밑줄
+![본문 맞춤법 검사 화면](screenshots/screenshot-1.png)
+
+### 폴더 일괄 검사 · 화수별 요약
+![폴더 일괄 검사 화수별 요약 화면](screenshots/screenshot-2.png)
+
 ## 설치 방법 (ZIP 바로 설치)
 
 1. `manifest.json`, `main.js`, `styles.css` 파일이 들어 있는 `moonkata-speller` 폴더를 보관함의 `.obsidian/plugins/moonkata-speller/` 경로에 넣습니다.
