@@ -14,9 +14,11 @@ import {
     TFile,
     TFolder,
     WorkspaceLeaf,
+  moment,
   normalizePath,
   requestUrl,
 } from 'obsidian';
+import { LanguageSetting, resolveLanguage, setLanguage, t } from './i18n';
 import { RangeSetBuilder, StateEffect, StateField } from '@codemirror/state';
 import { Decoration, DecorationSet, EditorView } from '@codemirror/view';
 
@@ -31,6 +33,7 @@ type QuoteTargetStyle = 'curly' | 'straight' | 'keep';
 type EllipsisTargetStyle = 'six-dots' | 'single' | 'three-dots' | 'keep';
 
 interface MoonKataSettings {
+  language: LanguageSetting;
   chunkMaxChars: number;
   excludeDialogue: boolean;
   skipFrontmatter: boolean;
@@ -46,6 +49,7 @@ interface MoonKataSettings {
   }
 
 const DEFAULT_SETTINGS: MoonKataSettings = {
+  language: 'auto',
   chunkMaxChars: 950,
   excludeDialogue: false,
   skipFrontmatter: true,
@@ -625,17 +629,17 @@ function normalizeCategory(rawType: string | null): SpellErrorCategory {
 function getCategoryLabel(type: SpellErrorCategory): string {
   switch (type) {
     case 'spell':
-      return '맞춤법';
+      return t('categorySpell');
     case 'space':
-      return '띄어쓰기';
+      return t('categorySpace');
     case 'space_spell':
-      return '맞춤법·띄어쓰기';
+      return t('categorySpaceSpell');
     case 'doubt':
-      return '문맥·의심';
+      return t('categoryDoubt');
     case 'stat':
-      return '통계적 교정';
+      return t('categoryStat');
     default:
-      return '표기 점검';
+      return t('categoryOther');
   }
 }
 
@@ -723,20 +727,20 @@ class ExceptionDictionarySourceModal extends Modal {
   }
 
   onOpen(): void {
-    this.titleEl.setText('예외 사전 추가');
+    this.titleEl.setText(t('addExceptionDictionary'));
     const content = this.contentEl.createDiv();
-    content.createEl('p', { text: '현재 노트에 연결할 예외 사전 파일을 선택하거나 새로 만들어 주세요.' });
+    content.createEl('p', { text: t('chooseExceptionDictionaryFile') });
 
     const buttons = content.createDiv({ cls: 'modal-button-container' });
-    new ButtonComponent(buttons).setButtonText('파일 불러오기').setCta().onClick(() => {
+    new ButtonComponent(buttons).setButtonText(t('loadFile')).setCta().onClick(() => {
       this.close();
       new ExceptionDictionaryPickerModal(this.app, this.onChoose).open();
     });
-    new ButtonComponent(buttons).setButtonText('새로 만들기').onClick(() => {
+    new ButtonComponent(buttons).setButtonText(t('createNew')).onClick(() => {
       this.close();
       new CreateExceptionDictionaryModal(this.app, this.defaults, this.onChoose).open();
     });
-    new ButtonComponent(buttons).setButtonText('취소').onClick(() => this.close());
+    new ButtonComponent(buttons).setButtonText(t('cancel')).onClick(() => this.close());
   }
 
   onClose(): void {
@@ -750,16 +754,16 @@ class ExceptionDictionaryPickerModal extends Modal {
   }
 
   onOpen(): void {
-    this.titleEl.setText('예외 사전 불러오기');
+    this.titleEl.setText(t('loadExceptionDictionary'));
     const content = this.contentEl.createDiv();
     const files = this.app.vault.getFiles()
           .filter((file) => /\.(md|txt|csv|json)$/i.test(file.path))
           .sort((a, b) => a.path.localeCompare(b.path));
 
         if (files.length === 0) {
-          content.createEl('p', { text: '사용할 수 있는 .md, .txt, .csv, .json 파일이 없습니다.' });
+          content.createEl('p', { text: t('noDictionaryFiles') });
     } else {
-      content.createEl('p', { text: '연결할 파일을 선택하세요.' });
+      content.createEl('p', { text: t('selectFileToConnect') });
       const list = content.createDiv({ cls: 'moonkata-exception-file-list' });
       for (const file of files) {
         const btn = list.createEl('button', { cls: 'moonkata-exception-file', text: file.path });
@@ -771,7 +775,7 @@ class ExceptionDictionaryPickerModal extends Modal {
     }
 
     new ButtonComponent(content.createDiv({ cls: 'modal-button-container' }))
-      .setButtonText('취소')
+      .setButtonText(t('cancel'))
       .onClick(() => this.close());
   }
 
@@ -790,41 +794,41 @@ class CreateExceptionDictionaryModal extends Modal {
   }
 
   onOpen(): void {
-    this.titleEl.setText('예외 사전 새로 만들기');
+    this.titleEl.setText(t('createExceptionDictionary'));
     const content = this.contentEl.createDiv();
-    content.createEl('p', { text: '새 예외 사전(.md) 파일을 만들고 현재 노트에 연결합니다.' });
+    content.createEl('p', { text: t('createDictionaryDesc') });
 
-        content.createEl('label', { text: '파일 이름', cls: 'moonkata-modal-label' });
+        content.createEl('label', { text: t('fileName'), cls: 'moonkata-modal-label' });
             const input = content.createEl('input', {
               type: 'text',
               cls: 'moonkata-modal-input',
-              placeholder: '예외사전.md',
+              placeholder: t('dictionaryFilePlaceholder'),
             });
             input.value = this.defaults.name;
 
             const buttons = content.createDiv({ cls: 'modal-button-container' });
-            new ButtonComponent(buttons).setButtonText('만들기').setCta().onClick(() => {
+            new ButtonComponent(buttons).setButtonText(t('create')).setCta().onClick(() => {
               let name = input.value.trim();
               if (!name) {
-                new Notice('파일 이름을 입력해 주세요.');
+                new Notice(t('enterFileName'));
                 return;
               }
               if (!/\.(md|txt|csv|json)$/i.test(name)) name = `${name}.md`;
               const path = normalizePath(this.defaults.folder ? `${this.defaults.folder}/${name}` : name);
               if (this.app.vault.getAbstractFileByPath(path)) {
-                new Notice('같은 이름의 파일이 이미 있습니다.');
+                new Notice(t('fileAlreadyExists'));
                 return;
               }
-              void this.app.vault.create(path, '# 예외 사전\n\n<!-- 한 줄에 단어 하나씩 적으세요. -->\n').then(() => {
+              void this.app.vault.create(path, t('dictionaryFileContent')).then(() => {
                 this.close();
                 this.onCreated(path);
                 void this.app.workspace.openLinkText(path, '', true);
               }).catch((error) => {
-                console.error('MoonKata 예외 사전 파일 생성 실패:', error);
-                new Notice('예외 사전 파일을 만들지 못했습니다.');
+                console.error('MoonKata: failed to create exception dictionary file:', error);
+                new Notice(t('couldNotCreateDictionary'));
               });
             });
-            new ButtonComponent(buttons).setButtonText('취소').onClick(() => this.close());
+            new ButtonComponent(buttons).setButtonText(t('cancel')).onClick(() => this.close());
   }
 
   onClose(): void {
@@ -848,7 +852,7 @@ class MoonKataSpellerView extends ItemView {
   }
 
   getDisplayText(): string {
-    return '글고침 맞춤법 검사';
+    return t('viewTitle');
   }
 
   getIcon(): string {
@@ -875,13 +879,13 @@ class MoonKataSpellerView extends ItemView {
         const first = firstPath ? this.plugin.app.vault.getAbstractFileByPath(firstPath) : null;
         if (first instanceof TFile) folder = first.parent?.path ?? currentFolder;
       }
-      const base = this.plugin.activeTargetTitle || '노트';
-      return { folder, name: `예외사전_${base}.md` };
+      const base = this.plugin.activeTargetTitle || t('noteFallback');
+      return { folder, name: t('defaultDictionaryName', { base }) };
     }
 
     private async openExceptionDictionaryModal(): Promise<void> {
       if (!this.plugin.activeTargetPath) {
-        new Notice('예외 사전을 연결할 노트를 먼저 열어 주세요.');
+        new Notice(t('openNoteForDictionary'));
         return;
       }
       const connected = this.plugin.settings.perFileDictionaryFiles[this.plugin.activeTargetPath] ?? [];
@@ -904,7 +908,7 @@ class MoonKataSpellerView extends ItemView {
     private async openExceptionDictionaryFile(path: string): Promise<void> {
       const file = this.plugin.app.vault.getAbstractFileByPath(path);
       if (!(file instanceof TFile)) {
-        new Notice('예외 사전 파일을 찾을 수 없습니다.');
+        new Notice(t('dictionaryFileNotFound'));
         return;
       }
       await this.plugin.app.workspace.openLinkText(path, '', true);
@@ -915,10 +919,10 @@ class MoonKataSpellerView extends ItemView {
       if (!firstPath) return;
       const first = this.plugin.app.vault.getAbstractFileByPath(firstPath);
       const folder = first instanceof TFile ? first.parent?.path ?? '' : '';
-      const base = this.plugin.activeTargetTitle || '노트';
-      const name = `예외사전_통합_${base}.md`;
+      const base = this.plugin.activeTargetTitle || t('noteFallback');
+      const name = t('defaultCombinedDictionaryName', { base });
       const combinedPath = normalizePath(folder ? `${folder}/${name}` : name);
-      const sections: string[] = ['# 예외 사전 통합 목록', ''];
+      const sections: string[] = [t('dictionaryCombinedTitle'), ''];
       let missing = 0;
 
       for (const path of paths) {
@@ -939,7 +943,7 @@ class MoonKataSpellerView extends ItemView {
       }
       await this.plugin.app.workspace.openLinkText(combinedPath, '', true);
       if (missing > 0) {
-        new Notice(`찾을 수 없는 예외 사전 ${missing}개는 목록에서 제외했습니다.`);
+        new Notice(t('missingDictionariesExcluded', { count: missing }));
       }
     }
 
@@ -954,15 +958,15 @@ class MoonKataSpellerView extends ItemView {
 
     const header = container.createDiv('moonkata-header');
     const titleRow = header.createDiv('moonkata-title-row');
-    titleRow.createEl('h4', { text: '글고침 맞춤법 검사', cls: 'moonkata-title' });
+    titleRow.createEl('h4', { text: t('viewTitle'), cls: 'moonkata-title' });
 
     const currentFilePath = this.plugin.activeTargetPath;
     const currentErrors = this.plugin.getVisibleErrorsForFile(currentFilePath);
     const pendingInNote = currentErrors.filter((e) => e.status === 'pending').length;
 
-    const noteTitle = this.plugin.activeTargetTitle || '열린 노트 없음';
+    const noteTitle = this.plugin.activeTargetTitle || t('noNoteOpen');
     header.createDiv({
-      text: `${noteTitle} · 대기 ${pendingInNote}건`,
+      text: t('notePending', { title: noteTitle, count: pendingInNote }),
       cls: 'moonkata-meta',
     });
 
@@ -970,25 +974,25 @@ class MoonKataSpellerView extends ItemView {
     const actions = header.createDiv('moonkata-actions');
     if (this.plugin.isChecking) {
       const stopBtn = actions.createEl('button', {
-        text: `중지 (${this.plugin.progressLabel})`,
+        text: t('stop', { label: this.plugin.progressLabel }),
         cls: 'moonkata-btn moonkata-btn-danger',
       });
       stopBtn.addEventListener('click', () => this.plugin.stopCheck());
     } else {
       const checkBtn = actions.createEl('button', {
-        text: '이 노트 검사',
+        text: t('checkThisNote'),
         cls: 'moonkata-btn moonkata-btn-primary',
       });
       checkBtn.addEventListener('click', () => void this.plugin.runCheckOnTarget());
 
       const folderBtn = actions.createEl('button', {
-        text: '이 폴더 전체',
+        text: t('checkThisFolder'),
         cls: 'moonkata-btn',
       });
       folderBtn.addEventListener('click', () => void this.plugin.runCheckOnTargetFolder());
 
       const punctBtn = actions.createEl('button', {
-        text: '문장부호 통일',
+        text: t('unifyPunctuation'),
         cls: `moonkata-btn ${this.showPunctuationBox ? 'moonkata-btn-primary' : ''}`,
       });
       punctBtn.addEventListener('click', () => {
@@ -1000,25 +1004,25 @@ class MoonKataSpellerView extends ItemView {
     const coffeeBtn = new ButtonComponent(
       actions.createEl('button', {
         cls: 'moonkata-icon-btn',
-        attr: { 'aria-label': '개발자 후원하기' },
+        attr: { 'aria-label': t('supportDeveloper') },
       }),
     );
     coffeeBtn.setIcon('coffee');
-    coffeeBtn.setTooltip('개발자 후원하기');
+    coffeeBtn.setTooltip(t('supportDeveloper'));
     coffeeBtn.onClick(() => {
       window.open('https://buymeacoffee.com/moonju', '_blank');
     });
 
     const dictBtn = actions.createEl('button', {
-          text: '예외 사전 추가',
+          text: t('addExceptionDictionary'),
           cls: 'moonkata-btn',
-          attr: { 'aria-label': '예외 사전 추가' },
+          attr: { 'aria-label': t('addExceptionDictionary') },
         });
         dictBtn.addEventListener('click', () => void this.openExceptionDictionaryModal());
 
         if (this.activeTab === 'note' && pendingInNote > 0 && !this.plugin.isChecking) {
           const applyAllBtn = actions.createEl('button', {
-        text: `모두 적용 (${pendingInNote})`,
+        text: t('applyAll', { count: pendingInNote }),
         cls: 'moonkata-btn',
       });
       applyAllBtn.addEventListener('click', () => void this.plugin.applyAllVisible());
@@ -1027,15 +1031,15 @@ class MoonKataSpellerView extends ItemView {
     // Optional Punctuation Unification Box
     if (this.showPunctuationBox && !this.plugin.isChecking) {
       const punctPanel = header.createDiv('moonkata-punct-box');
-      punctPanel.createDiv({ text: '문장부호 일괄 통일 (옵션)', cls: 'moonkata-punct-title' });
+      punctPanel.createDiv({ text: t('punctuationTitle'), cls: 'moonkata-punct-title' });
 
       const qRow = punctPanel.createDiv('moonkata-punct-row');
-      qRow.createSpan({ text: '대화 큰따옴표' });
+      qRow.createSpan({ text: t('dialogueQuotes') });
       const qSelect = qRow.createEl('select', { cls: 'moonkata-select' });
       const qOpts: Array<[QuoteTargetStyle, string]> = [
-        ['curly', '둥근 따옴표 (“ ”)'],
-        ['straight', '직선 따옴표 (")'],
-        ['keep', '변경 안 함'],
+        ['curly', t('curlyQuotes', { pair: '“ ”' })],
+        ['straight', t('straightQuotes', { pair: '"' })],
+        ['keep', t('keepUnchanged')],
       ];
       for (const [val, label] of qOpts) {
         const opt = qSelect.createEl('option', { text: label });
@@ -1048,12 +1052,12 @@ class MoonKataSpellerView extends ItemView {
       });
 
       const tRow = punctPanel.createDiv('moonkata-punct-row');
-      tRow.createSpan({ text: '생각 작은따옴표' });
+      tRow.createSpan({ text: t('thoughtQuotes') });
       const tSelect = tRow.createEl('select', { cls: 'moonkata-select' });
       const tOpts: Array<[QuoteTargetStyle, string]> = [
-        ['curly', '둥근 따옴표 (‘ ’)'],
-        ['straight', "직선 따옴표 (')"],
-        ['keep', '변경 안 함'],
+        ['curly', t('curlyQuotes', { pair: '‘ ’' })],
+        ['straight', t('straightQuotes', { pair: "'" })],
+        ['keep', t('keepUnchanged')],
       ];
       for (const [val, label] of tOpts) {
         const opt = tSelect.createEl('option', { text: label });
@@ -1066,13 +1070,13 @@ class MoonKataSpellerView extends ItemView {
       });
 
       const eRow = punctPanel.createDiv('moonkata-punct-row');
-      eRow.createSpan({ text: '말줄임표' });
+      eRow.createSpan({ text: t('ellipsis') });
       const eSelect = eRow.createEl('select', { cls: 'moonkata-select' });
       const eOpts: Array<[EllipsisTargetStyle, string]> = [
-        ['six-dots', '여섯 점 (……)'],
-        ['single', '한 글자 (…)'],
-        ['three-dots', '마침표 3개 (...)'],
-        ['keep', '변경 안 함'],
+        ['six-dots', t('sixDots')],
+        ['single', t('singleEllipsis')],
+        ['three-dots', t('threeDots')],
+        ['keep', t('keepUnchanged')],
       ];
       for (const [val, label] of eOpts) {
         const opt = eSelect.createEl('option', { text: label });
@@ -1085,7 +1089,7 @@ class MoonKataSpellerView extends ItemView {
       });
 
       const runPunctBtn = punctPanel.createEl('button', {
-        text: '현재 노트에 문장부호 통일 적용',
+        text: t('applyPunctuationToNote'),
         cls: 'moonkata-btn moonkata-btn-primary moonkata-btn-full',
       });
       runPunctBtn.addEventListener('click', () => void this.plugin.unifyPunctuationInActiveNote());
@@ -1102,7 +1106,7 @@ class MoonKataSpellerView extends ItemView {
       this.plugin.refreshEditorUnderlines();
       this.render();
     });
-    dialogueLabel.createSpan({ text: '대화문 제외' });
+    dialogueLabel.createSpan({ text: t('excludeDialogue') });
 
     const underlineLabel = optionsRow.createEl('label', { cls: 'moonkata-checkbox-label' });
     const underlineCheckbox = underlineLabel.createEl('input', { type: 'checkbox' });
@@ -1112,7 +1116,7 @@ class MoonKataSpellerView extends ItemView {
       void this.plugin.saveSettings();
       this.plugin.refreshEditorUnderlines();
     });
-    underlineLabel.createSpan({ text: '본문 밑줄' });
+    underlineLabel.createSpan({ text: t('inlineUnderlines') });
 
     const nativeLabel = optionsRow.createEl('label', { cls: 'moonkata-checkbox-label' });
     const nativeCheckbox = nativeLabel.createEl('input', { type: 'checkbox' });
@@ -1122,12 +1126,12 @@ class MoonKataSpellerView extends ItemView {
         if (!ok) nativeCheckbox.checked = this.plugin.getNativeSpellcheckEnabled();
       });
     });
-    nativeLabel.createSpan({ text: 'Obsidian 맞춤법' });
+    nativeLabel.createSpan({ text: t('obsidianSpellcheck') });
 
     if (this.plugin.isChecking) {
       const progressWrap = header.createDiv('moonkata-progress');
       progressWrap.createDiv({
-        text: `검사 진행 중 (${this.plugin.progressLabel} · ${this.plugin.progressPercent}%)`,
+        text: t('checkingProgress', { label: this.plugin.progressLabel, percent: this.plugin.progressPercent }),
       });
       const track = progressWrap.createDiv('moonkata-progress-track');
       const fill = track.createDiv('moonkata-progress-fill');
@@ -1139,7 +1143,7 @@ class MoonKataSpellerView extends ItemView {
     if (batchRecords.length > 0) {
       const modeTabs = header.createDiv('moonkata-filters');
       const noteTabBtn = modeTabs.createEl('button', {
-        text: '현재 노트 교정',
+        text: t('currentNoteCorrections'),
         cls: `moonkata-filter-btn ${this.activeTab === 'note' ? 'is-active' : ''}`,
       });
       noteTabBtn.addEventListener('click', () => {
@@ -1148,7 +1152,7 @@ class MoonKataSpellerView extends ItemView {
       });
 
       const summaryTabBtn = modeTabs.createEl('button', {
-        text: `화수별 요약 (${batchRecords.length})`,
+        text: t('summaryByChapter', { count: batchRecords.length }),
         cls: `moonkata-filter-btn ${this.activeTab === 'summary' ? 'is-active' : ''}`,
       });
       summaryTabBtn.addEventListener('click', () => {
@@ -1161,15 +1165,15 @@ class MoonKataSpellerView extends ItemView {
     if (this.activeTab === 'note') {
       const filters = header.createDiv('moonkata-filters');
       const tabDefs: Array<{ key: FilterTab; label: string }> = [
-        { key: 'all', label: `전체 ${currentErrors.length}` },
+        { key: 'all', label: t('filterAll', { count: currentErrors.length }) },
         {
           key: 'spell',
-          label: `맞춤법 ${currentErrors.filter((e) => e.type === 'spell' || e.type === 'space_spell').length}`,
+          label: t('filterSpelling', { count: currentErrors.filter((e) => e.type === 'spell' || e.type === 'space_spell').length }),
         },
-        { key: 'space', label: `띄어쓰기 ${currentErrors.filter((e) => e.type === 'space').length}` },
+        { key: 'space', label: t('filterSpacing', { count: currentErrors.filter((e) => e.type === 'space').length }) },
         {
           key: 'doubt',
-          label: `문맥 ${currentErrors.filter((e) => e.type === 'doubt' || e.type === 'stat' || e.type === 'other').length}`,
+          label: t('filterContext', { count: currentErrors.filter((e) => e.type === 'doubt' || e.type === 'stat' || e.type === 'other').length }),
         },
       ];
 
@@ -1205,7 +1209,7 @@ class MoonKataSpellerView extends ItemView {
 
     if (!this.plugin.hasCheckedOnce && !this.plugin.isChecking) {
       list.createDiv({
-        text: '대상 노트를 선택한 뒤 [이 노트 검사]를 누르거나, 왼쪽 파일 탐색기에서 폴더를 우클릭해 일괄 검사를 실행하세요.',
+        text: t('selectNoteHint'),
         cls: 'moonkata-empty',
       });
       return;
@@ -1213,7 +1217,7 @@ class MoonKataSpellerView extends ItemView {
 
     if (this.plugin.hasCheckedOnce && !this.plugin.isChecking && filtered.length === 0) {
       list.createDiv({
-        text: '표시할 맞춤법 오류가 없습니다.',
+        text: t('noErrorsToShow'),
         cls: 'moonkata-empty',
       });
       return;
@@ -1233,14 +1237,14 @@ class MoonKataSpellerView extends ItemView {
             : 'moonkata-type-spell';
 
       leftMeta.createSpan({ text: getCategoryLabel(item.type), cls: typeCls });
-      leftMeta.createSpan({ text: ` · ${item.chunkIndex + 1}구간` });
+      leftMeta.createSpan({ text: t('chunkLabel', { index: item.chunkIndex + 1 }) });
       if (item.inDialogue) {
-        leftMeta.createSpan({ text: ' · 대화문' });
+        leftMeta.createSpan({ text: t('dialogueTag') });
       }
 
       top.createSpan({
         text:
-          item.status === 'accepted' ? '적용됨' : item.status === 'ignored' ? '무시됨' : '검토 필요',
+          item.status === 'accepted' ? t('statusApplied') : item.status === 'ignored' ? t('statusIgnored') : t('statusNeedsReview'),
       });
 
       const diff = card.createDiv('moonkata-diff');
@@ -1258,13 +1262,13 @@ class MoonKataSpellerView extends ItemView {
       const leftBtns = cardActions.createDiv('moonkata-card-btn-group');
       if (item.status === 'pending') {
         const acceptBtn = leftBtns.createEl('button', {
-          text: '수정 적용',
+          text: t('applyFix'),
           cls: 'moonkata-btn moonkata-btn-primary',
         });
         acceptBtn.addEventListener('click', () => this.plugin.applySingleError(item));
 
         const ignoreBtn = leftBtns.createEl('button', {
-          text: '무시',
+          text: t('ignore'),
           cls: 'moonkata-btn',
         });
         ignoreBtn.addEventListener('click', () => {
@@ -1274,30 +1278,30 @@ class MoonKataSpellerView extends ItemView {
         });
       } else {
         leftBtns.createSpan({
-          text: item.status === 'accepted' ? '노트에 반영됨' : '건너뜀',
+          text: item.status === 'accepted' ? t('appliedToNote') : t('skipped'),
           cls: 'moonkata-meta moonkata-status-label',
         });
       }
 
       const dictBtns = cardActions.createDiv('moonkata-card-btn-group');
       const fileDictBtn = dictBtns.createEl('button', {
-        text: '파일 예외',
+        text: t('fileException'),
         cls: 'moonkata-btn',
       });
-      fileDictBtn.title = '이 파일에서만 이 표현을 제외합니다';
+      fileDictBtn.title = t('fileExceptionTitle');
       fileDictBtn.addEventListener('click', () =>
         void this.plugin.addFileDictionaryWord(item.filePath, item.original)
       );
 
       const globalDictBtn = dictBtns.createEl('button', {
-        text: '전체 예외',
+        text: t('globalException'),
         cls: 'moonkata-btn',
       });
-      globalDictBtn.title = '모든 파일에서 이 표현을 제외합니다';
+      globalDictBtn.title = t('globalExceptionTitle');
       globalDictBtn.addEventListener('click', () => void this.plugin.addGlobalDictionaryWord(item.original));
     }
 
-    // Restore scroll position so clicking 수정 적용 never jumps back to top
+    // Restore scroll position so applying a fix never jumps back to top
     list.scrollTop = prevScrollTop;
     window.requestAnimationFrame(() => {
       list.scrollTop = prevScrollTop;
@@ -1318,7 +1322,7 @@ class MoonKataSpellerView extends ItemView {
 
     const summaryHeader = list.createDiv('moonkata-summary-banner');
     summaryHeader.createDiv({
-      text: `총 ${records.length}개 파일 중 ${doneFiles}개 완료 · 전체 오류 ${totalErrors}건 (미적용 ${totalPending}건)`,
+      text: t('summaryTotals', { total: records.length, done: doneFiles, errors: totalErrors, pending: totalPending }),
       cls: 'moonkata-meta',
     });
 
@@ -1343,14 +1347,14 @@ class MoonKataSpellerView extends ItemView {
 
       const statusText =
         rec.status === 'checking'
-          ? '검사 중...'
+          ? t('checking')
           : rec.status === 'pending'
-            ? '대기 중'
+            ? t('waiting')
             : rec.status === 'error'
-              ? '오류'
+              ? t('error')
               : pendingCount === 0
-                ? '완료 (0건)'
-                : `미적용 ${pendingCount}건`;
+                ? t('doneZero')
+                : t('pendingItems', { count: pendingCount });
 
       top.createSpan({
         text: statusText,
@@ -1359,7 +1363,7 @@ class MoonKataSpellerView extends ItemView {
 
       if (rec.status === 'done') {
         row.createDiv({
-          text: `총 ${visible.length}건 · 맞춤법 ${spellCount} · 띄어쓰기 ${spaceCount}`,
+          text: t('summaryCounts', { total: visible.length, spell: spellCount, space: spaceCount }),
           cls: 'moonkata-meta',
         });
       } else if (rec.status === 'error' && rec.errorMessage) {
@@ -1385,12 +1389,33 @@ class MoonKataSettingTab extends PluginSettingTab {
     containerEl.empty();
 
     new Setting(containerEl)
-      .setName('자동 분할 글자 수 단위')
-      .setDesc('긴 노트를 몇 글자 단위로 나누어 순차 검사할지 설정합니다.')
+      .setName(t('language'))
+      .setDesc(t('languageDesc'))
       .addDropdown((dd) => {
-        dd.addOption('650', '650자 (정밀)');
-        dd.addOption('950', '950자 (권장)');
-        dd.addOption('1400', '1,400자 (고속)');
+        dd.addOption('auto', t('languageAuto'));
+        dd.addOption('ko', '한국어');
+        dd.addOption('en', 'English');
+        dd.addOption('de', 'Deutsch');
+        dd.addOption('ja', '日本語');
+        dd.addOption('zh', '简体中文');
+        dd.setValue(this.plugin.settings.language);
+        dd.onChange(async (val) => {
+          this.plugin.settings.language = val as LanguageSetting;
+          await this.plugin.saveSettings();
+          this.plugin.applyLanguage();
+          this.display();
+          this.plugin.refreshView();
+          new Notice(t('languageChanged'));
+        });
+      });
+
+    new Setting(containerEl)
+      .setName(t('chunkSize'))
+      .setDesc(t('chunkSizeDesc'))
+      .addDropdown((dd) => {
+        dd.addOption('650', t('chunkPrecise'));
+        dd.addOption('950', t('chunkRecommended'));
+        dd.addOption('1400', t('chunkFast'));
         dd.setValue(String(this.plugin.settings.chunkMaxChars));
         dd.onChange(async (val) => {
           this.plugin.settings.chunkMaxChars = Number(val);
@@ -1399,8 +1424,8 @@ class MoonKataSettingTab extends PluginSettingTab {
       });
 
     new Setting(containerEl)
-      .setName('에디터 본문 인라인 물결 밑줄')
-      .setDesc('옵시디언 편집기 본문 글자 아래에 맞춤법(빨강)·띄어쓰기(초록) 물결 밑줄을 표시합니다.')
+      .setName(t('inlineUnderlinesSetting'))
+      .setDesc(t('inlineUnderlinesDesc'))
       .addToggle((toggle) => {
         toggle.setValue(this.plugin.settings.showInlineUnderlines);
         toggle.onChange(async (val) => {
@@ -1412,8 +1437,8 @@ class MoonKataSettingTab extends PluginSettingTab {
       });
 
     new Setting(containerEl)
-      .setName('일괄 적용 전 자동 백업')
-      .setDesc('모두 적용 또는 문장부호 통일 실행 직전에 원본 노트를 보관함 백업 폴더에 자동 저장합니다.')
+      .setName(t('autoBackup'))
+      .setDesc(t('autoBackupDesc'))
       .addToggle((toggle) => {
         toggle.setValue(this.plugin.settings.autoBackupBeforeApplyAll);
         toggle.onChange(async (val) => {
@@ -1423,8 +1448,8 @@ class MoonKataSettingTab extends PluginSettingTab {
       });
 
     new Setting(containerEl)
-      .setName('백업 저장 폴더 경로')
-      .setDesc('원본 백업 파일이 저장될 보관함 내부 폴더 이름입니다.')
+      .setName(t('backupFolder'))
+      .setDesc(t('backupFolderDesc'))
       .addText((text) => {
         text.setPlaceholder('글고침_백업');
         text.setValue(this.plugin.settings.backupFolder);
@@ -1435,8 +1460,8 @@ class MoonKataSettingTab extends PluginSettingTab {
       });
 
     new Setting(containerEl)
-      .setName('대화문("...") 기본 제외')
-      .setDesc('큰따옴표·작은따옴표 안의 대사는 교정 목록과 밑줄에서 제외합니다.')
+      .setName(t('excludeDialogueSetting'))
+      .setDesc(t('excludeDialogueDesc'))
       .addToggle((toggle) => {
         toggle.setValue(this.plugin.settings.excludeDialogue);
         toggle.onChange(async (val) => {
@@ -1448,8 +1473,8 @@ class MoonKataSettingTab extends PluginSettingTab {
       });
 
     new Setting(containerEl)
-      .setName('YAML frontmatter 건너뛰기')
-      .setDesc('노트 맨 위의 --- 속성 영역을 맞춤법 검사 및 문장부호 통일에서 제외합니다.')
+      .setName(t('skipFrontmatter'))
+      .setDesc(t('skipFrontmatterDesc'))
       .addToggle((toggle) => {
         toggle.setValue(this.plugin.settings.skipFrontmatter);
         toggle.onChange(async (val) => {
@@ -1459,8 +1484,8 @@ class MoonKataSettingTab extends PluginSettingTab {
       });
 
     new Setting(containerEl)
-      .setName('전체 공용 예외 사전')
-      .setDesc('보관함 내 모든 노트에서 제외할 고유명사·작품 용어를 줄바꿈이나 쉼표로 구분해 입력하세요.')
+      .setName(t('globalDictionary'))
+      .setDesc(t('globalDictionaryDesc'))
       .addTextArea((ta) => {
         ta.setPlaceholder('아르카디아\n마나석\n했슴다');
         ta.setValue(this.plugin.settings.customDictionary.join('\n'));
@@ -1476,12 +1501,12 @@ class MoonKataSettingTab extends PluginSettingTab {
       });
 
     new Setting(containerEl)
-          .setName('외부 맞춤법 검사기')
-          .setDesc('맞춤법 검사를 실행하면 검사 대상 텍스트가 daum 맞춤법 검사기로 전송됩니다. 검사를 실행하지 않으면 전송하지 않습니다. 설정과 예외 사전은 보관함 안에 저장됩니다.');
+          .setName(t('externalChecker'))
+          .setDesc(t('externalCheckerDesc'));
 
         new Setting(containerEl)
-          .setName('후원')
-      .setDesc('이 플러그인이 유용했다면 buy me a coffee로 응원할 수 있습니다. (선택 사항)')
+          .setName(t('support'))
+      .setDesc(t('supportDesc'))
       .addButton((button) => {
         button
           .setButtonText('Buy me a coffee')
@@ -1518,43 +1543,43 @@ export default class MoonKataSpellerPlugin extends Plugin {
           this.registerEditorExtension(spellerDecorationsField);
     this.registerView(VIEW_TYPE_SPELLER, (leaf) => new MoonKataSpellerView(leaf, this));
 
-    this.addRibbonIcon('spell-check', '글고침: 현재 노트 맞춤법 자동 검사', () => {
+    this.addRibbonIcon('spell-check', t('ribbonCheck'), () => {
       void this.runCheckOnActiveNote();
     });
 
     this.addCommand({
       id: 'check-current-note',
-      name: '현재 노트 전체 맞춤법 자동 검사',
+      name: t('cmdCheckNote'),
       callback: () => this.runCheckOnActiveNote(),
     });
 
     this.addCommand({
       id: 'check-current-folder',
-      name: '현재 폴더 내 모든 화수 일괄 맞춤법 검사',
+      name: t('cmdCheckFolder'),
       callback: () => this.runCheckOnActiveFolder(),
     });
 
     this.addCommand({
       id: 'check-selection',
-      name: '선택한 텍스트 맞춤법 검사',
+      name: t('cmdCheckSelection'),
       editorCallback: (editor, view) => this.runCheckOnSelection(editor, view as MarkdownView),
     });
 
     this.addCommand({
       id: 'unify-punctuation',
-      name: '현재 노트 문장부호 일괄 통일',
+      name: t('cmdUnifyPunctuation'),
       callback: () => this.unifyPunctuationInActiveNote(),
     });
 
     this.addCommand({
           id: 'open-speller-view',
-          name: '글고침 교정 사이드바 열기',
+          name: t('cmdOpenSidebar'),
           callback: () => this.activateView(),
         });
 
         this.addCommand({
           id: 'toggle-native-spellcheck',
-          name: 'Obsidian 맞춤법 검사 켜기/끄기',
+          name: t('cmdToggleNative'),
           callback: () => {
             void this.toggleNativeSpellcheck();
           },
@@ -1566,14 +1591,14 @@ export default class MoonKataSpellerPlugin extends Plugin {
         if (file instanceof TFile && file.extension === 'md') {
           menu.addItem((item) => {
             item
-              .setTitle('글고침: 사이드바에서 보기')
+              .setTitle(t('menuShowInSidebar'))
               .setIcon('spell-check')
               .onClick(() => void this.showFileInSidebar(file));
           });
         } else if (file instanceof TFolder) {
           menu.addItem((item) => {
             item
-              .setTitle('글고침: 폴더 전체 화수 맞춤법 검사')
+              .setTitle(t('menuCheckFolder'))
               .setIcon('folder-check')
               .onClick(() => void this.checkFolderFiles(file));
           });
@@ -1588,7 +1613,7 @@ export default class MoonKataSpellerPlugin extends Plugin {
         if (mdFiles.length > 0) {
           menu.addItem((item) => {
             item
-              .setTitle(`글고침: 선택한 ${mdFiles.length}개 파일 일괄 검사`)
+              .setTitle(t('menuCheckFiles', { count: mdFiles.length }))
               .setIcon('spell-check')
               .onClick(() => void this.checkMultipleFiles(mdFiles));
           });
@@ -1639,6 +1664,14 @@ export default class MoonKataSpellerPlugin extends Plugin {
                 ? loaded.perFileDictionaryFiles
                 : {},
           };
+    if (!['auto', 'ko', 'en', 'de', 'ja', 'zh'].includes(this.settings.language)) {
+      this.settings.language = 'auto';
+    }
+    this.applyLanguage();
+  }
+
+  applyLanguage(): void {
+    setLanguage(resolveLanguage(this.settings.language, moment.locale()));
   }
 
   async saveSettings(): Promise<void> {
@@ -1700,24 +1733,24 @@ export default class MoonKataSpellerPlugin extends Plugin {
         } else if (vault.config) {
           vault.config.spellcheck = enabled;
         } else {
-          new Notice('Obsidian 맞춤법 설정을 변경할 수 없습니다.');
+          new Notice(t('nativeUnavailable'));
           return false;
         }
       } catch {
-        new Notice('Obsidian 맞춤법 설정을 변경하지 못했습니다.');
+        new Notice(t('nativeChangeFailed'));
         return false;
       }
 
       await new Promise((resolve) => window.setTimeout(resolve, 100));
       const actual = this.getNativeSpellcheckEnabled();
       if (actual !== enabled) {
-        new Notice(`Obsidian 맞춤법 설정을 변경하지 못했습니다. 현재: ${actual ? '켜짐' : '꺼짐'}`);
+        new Notice(t('nativeChangeFailedCurrent', { state: actual ? t('on') : t('off') }));
         return false;
       }
 
       this.refreshEditorUnderlines();
       this.refreshView();
-      new Notice(`Obsidian 맞춤법 검사 ${enabled ? '켜짐' : '꺼짐'}`);
+      new Notice(t('nativeState', { state: enabled ? t('on') : t('off') }));
       return true;
     }
 
@@ -1844,7 +1877,7 @@ export default class MoonKataSpellerPlugin extends Plugin {
 
     collect(folder);
     if (mdFiles.length === 0) {
-      new Notice('선택한 폴더에 검사할 마크다운(.md) 파일이 없습니다.');
+      new Notice(t('noMarkdownInFolder'));
       return;
     }
 
@@ -1854,7 +1887,7 @@ export default class MoonKataSpellerPlugin extends Plugin {
   async runCheckOnActiveFolder(): Promise<void> {
     const mdView = this.resolveTargetMarkdownView();
     if (!mdView || !mdView.file?.parent) {
-      new Notice('열린 노트의 폴더를 찾을 수 없습니다.');
+      new Notice(t('folderNotFoundOpen'));
       return;
     }
     await this.checkFolderFiles(mdView.file.parent);
@@ -1862,7 +1895,7 @@ export default class MoonKataSpellerPlugin extends Plugin {
 
   async checkMultipleFiles(files: TFile[]): Promise<void> {
     if (this.isChecking) {
-      new Notice('이미 맞춤법 검사가 진행 중입니다.');
+      new Notice(t('alreadyChecking'));
       return;
     }
 
@@ -1894,7 +1927,7 @@ export default class MoonKataSpellerPlugin extends Plugin {
         if (!file) continue;
         const record = this.batchRecords.get(file.path);
         if (record) record.status = 'checking';
-        this.progressLabel = `${i + 1}/${sortedFiles.length}화`;
+        this.progressLabel = t('progressChapter', { current: i + 1, total: sortedFiles.length });
         this.progressPercent = Math.round(((i + 1) / sortedFiles.length) * 100);
         this.refreshView();
 
@@ -1907,7 +1940,7 @@ export default class MoonKataSpellerPlugin extends Plugin {
             startOffset,
             content.length,
             (doneChunks, totalChunks) => {
-              this.progressLabel = `${i + 1}/${sortedFiles.length}화 (${doneChunks}/${totalChunks}구간)`;
+              this.progressLabel = t('progressChapterChunks', { current: i + 1, total: sortedFiles.length, done: doneChunks, chunks: totalChunks });
               this.refreshView();
             }
           );
@@ -1923,14 +1956,14 @@ export default class MoonKataSpellerPlugin extends Plugin {
         } catch (err) {
           if (record) {
             record.status = 'error';
-            record.errorMessage = err instanceof Error ? err.message : '검사 실패';
+            record.errorMessage = err instanceof Error ? err.message : t('checkFailed');
           }
         }
         this.refreshView();
       }
 
       if (!this.abortRequested) {
-        new Notice(`폴더 일괄 검사 완료: ${sortedFiles.length}개 파일`);
+        new Notice(t('folderCheckComplete', { count: sortedFiles.length }));
       }
     } finally {
       this.isChecking = false;
@@ -1967,7 +2000,7 @@ export default class MoonKataSpellerPlugin extends Plugin {
       await this.refreshDictionaryFiles();
       const mdView = this.resolveTargetMarkdownView();
     if (!mdView?.file) {
-      new Notice('검사할 마크다운 노트를 먼저 열어 주세요.');
+      new Notice(t('openNoteToCheck'));
       return;
     }
     await this.checkMarkdownView(mdView);
@@ -1983,7 +2016,7 @@ export default class MoonKataSpellerPlugin extends Plugin {
 
     const file = this.app.vault.getAbstractFileByPath(this.activeTargetPath ?? '');
     if (!(file instanceof TFile)) {
-      new Notice('대상 노트를 찾을 수 없습니다.');
+      new Notice(t('targetNoteNotFound'));
       return;
     }
     const content = await this.app.vault.read(file);
@@ -1995,7 +2028,7 @@ export default class MoonKataSpellerPlugin extends Plugin {
       await this.refreshDictionaryFiles();
       const file = this.app.vault.getAbstractFileByPath(this.activeTargetPath ?? '');
     if (!(file instanceof TFile) || !file.parent) {
-      new Notice('대상 노트의 폴더를 찾을 수 없습니다.');
+      new Notice(t('targetFolderNotFound'));
       return;
     }
     await this.checkFolderFiles(file.parent);
@@ -2037,7 +2070,7 @@ export default class MoonKataSpellerPlugin extends Plugin {
     endOffset: number
   ): Promise<void> {
     if (this.isChecking) {
-      new Notice('이미 맞춤법 검사가 진행 중입니다.');
+      new Notice(t('alreadyChecking'));
       return;
     }
 
@@ -2061,7 +2094,7 @@ export default class MoonKataSpellerPlugin extends Plugin {
         startOffset,
         endOffset,
         (done, total, partialErrors) => {
-          this.progressLabel = `${done}/${total}구간`;
+          this.progressLabel = t('progressChunks', { done, total });
           this.progressPercent = total > 0 ? Math.round((done / total) * 100) : 0;
           this.errorsByFile.set(file.path, [...partialErrors]);
           this.refreshEditorUnderlines();
@@ -2071,11 +2104,11 @@ export default class MoonKataSpellerPlugin extends Plugin {
 
       this.errorsByFile.set(file.path, found);
       if (!this.abortRequested) {
-        new Notice(`맞춤법 검사 완료: ${this.getVisibleErrorsForFile(file.path).length}건 발견`);
+        new Notice(t('checkComplete', { count: this.getVisibleErrorsForFile(file.path).length }));
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : '알 수 없는 오류';
-      new Notice(`맞춤법 검사 중 오류가 발생했습니다: ${msg}`);
+      const msg = err instanceof Error ? err.message : t('unknownError');
+      new Notice(t('checkError', { message: msg }));
     } finally {
       this.isChecking = false;
       this.refreshEditorUnderlines();
@@ -2198,7 +2231,7 @@ export default class MoonKataSpellerPlugin extends Plugin {
   applySingleError(item: SpellErrorItem): void {
     const mdView = this.resolveTargetMarkdownView();
     if (!mdView || mdView.file?.path !== item.filePath) {
-      new Notice('대상 노트가 열려 있지 않습니다.');
+      new Notice(t('noteNotOpen'));
       return;
     }
 
@@ -2208,7 +2241,7 @@ export default class MoonKataSpellerPlugin extends Plugin {
     const currentSlice = editor.getRange(fromPos, toPos);
 
     if (currentSlice !== item.original) {
-      new Notice('해당 문장이 이미 수정되었거나 위치가 변경되어 다시 검사해 주세요.');
+      new Notice(t('sentenceChanged'));
       return;
     }
 
@@ -2236,7 +2269,7 @@ export default class MoonKataSpellerPlugin extends Plugin {
   async applyAllVisible(): Promise<void> {
     const mdView = this.resolveTargetMarkdownView();
     if (!mdView || !mdView.file) {
-      new Notice('대상 노트를 찾을 수 없습니다.');
+      new Notice(t('targetNoteNotFound'));
       return;
     }
 
@@ -2265,7 +2298,7 @@ export default class MoonKataSpellerPlugin extends Plugin {
     }
 
     if (changes.length === 0) {
-      new Notice('원고 내용이 변경되어 일괄 적용할 항목이 없습니다. 다시 검사해 주세요.');
+      new Notice(t('nothingToApply'));
       return;
     }
 
@@ -2286,8 +2319,8 @@ export default class MoonKataSpellerPlugin extends Plugin {
 
     new Notice(
       backupPath
-        ? `백업 저장(${backupPath}) 후 ${appliedItems.length}건의 교정을 한 번에 적용했습니다.`
-        : `${appliedItems.length}건의 교정을 노트에 한 번에 적용했습니다.`
+        ? t('appliedWithBackup', { path: backupPath, count: appliedItems.length })
+        : t('applied', { count: appliedItems.length })
     );
     this.refreshEditorUnderlines();
     this.refreshView();
@@ -2296,13 +2329,13 @@ export default class MoonKataSpellerPlugin extends Plugin {
   async unifyPunctuationInActiveNote(): Promise<void> {
     const mdView = this.resolveTargetMarkdownView();
     if (!mdView || !mdView.file) {
-      new Notice('문장부호를 통일할 노트를 먼저 열어 주세요.');
+      new Notice(t('openNoteForPunctuation'));
       return;
     }
 
     const { quoteTargetStyle, thoughtQuoteTargetStyle, ellipsisTargetStyle, skipFrontmatter } = this.settings;
     if (quoteTargetStyle === 'keep' && thoughtQuoteTargetStyle === 'keep' && ellipsisTargetStyle === 'keep') {
-      new Notice('따옴표 또는 말줄임표 통일 옵션을 하나 이상 선택해 주세요.');
+      new Notice(t('choosePunctuationOption'));
       return;
     }
 
@@ -2317,7 +2350,7 @@ export default class MoonKataSpellerPlugin extends Plugin {
     );
 
     if (unified.changes === 0 || unified.text === original) {
-      new Notice('통일이 필요한 따옴표나 말줄임표가 없습니다.');
+      new Notice(t('noPunctuationChanges'));
       return;
     }
 
@@ -2334,8 +2367,8 @@ export default class MoonKataSpellerPlugin extends Plugin {
 
     new Notice(
       backupPath
-        ? `백업 저장 후 문장부호 ${unified.changes}곳을 일괄 통일했습니다.`
-        : `문장부호 ${unified.changes}곳을 일괄 통일했습니다.`
+        ? t('punctuationUnifiedWithBackup', { count: unified.changes })
+        : t('punctuationUnified', { count: unified.changes })
     );
   }
 
@@ -2371,24 +2404,24 @@ export default class MoonKataSpellerPlugin extends Plugin {
               this.dictionaryFileWords.set(path, words);
             } catch (error) {
         this.dictionaryFileWords.delete(path);
-        console.error('MoonKata 예외 사전 파일을 읽지 못했습니다:', path, error);
+        console.error('MoonKata: failed to read exception dictionary file:', path, error);
       }
     }
   }
 
   async addExceptionDictionaryFile(notePath: string | null, dictionaryPath: string): Promise<void> {
     if (!notePath) {
-      new Notice('예외 사전을 연결할 노트를 먼저 열어 주세요.');
+      new Notice(t('openNoteForDictionary'));
       return;
     }
     const file = this.app.vault.getAbstractFileByPath(dictionaryPath);
     if (!(file instanceof TFile)) {
-      new Notice('예외 사전 파일을 찾을 수 없습니다.');
+      new Notice(t('dictionaryFileNotFound'));
       return;
     }
     const list = this.settings.perFileDictionaryFiles[notePath] ?? [];
     if (list.includes(dictionaryPath)) {
-      new Notice('이미 이 노트에 연결된 예외 사전입니다.');
+      new Notice(t('alreadyConnectedDictionary'));
       return;
     }
     this.settings.perFileDictionaryFiles[notePath] = [...list, dictionaryPath];
@@ -2396,7 +2429,7 @@ export default class MoonKataSpellerPlugin extends Plugin {
     await this.refreshDictionaryFiles();
     this.refreshEditorUnderlines();
     this.refreshView();
-    new Notice(`'${file.name}'을(를) 이 노트의 예외 사전으로 연결했습니다.`);
+    new Notice(t('dictionaryConnected', { name: file.name }));
   }
 
   async addGlobalDictionaryWord(word: string): Promise<void> {
@@ -2405,7 +2438,7 @@ export default class MoonKataSpellerPlugin extends Plugin {
     if (!this.settings.customDictionary.includes(cleaned)) {
       this.settings.customDictionary.push(cleaned);
       await this.saveSettings();
-      new Notice(`'${cleaned}'을(를) 전체 예외 사전에 등록했습니다.`);
+      new Notice(t('addedGlobalException', { word: cleaned }));
     }
     this.refreshEditorUnderlines();
     this.refreshView();
@@ -2418,7 +2451,7 @@ export default class MoonKataSpellerPlugin extends Plugin {
     if (!list.includes(cleaned)) {
       this.settings.perFileDictionary[filePath] = [...list, cleaned];
       await this.saveSettings();
-      new Notice(`'${cleaned}'을(를) 현재 파일 예외 사전에 등록했습니다.`);
+      new Notice(t('addedFileException', { word: cleaned }));
     }
     this.refreshEditorUnderlines();
     this.refreshView();

@@ -1,9 +1,9 @@
 {
 	"id": "moonkata-speller",
 	"name": "MoonKata Korean Spellchecker",
-	"version": "1.2.5",
+	"version": "1.3.0",
 	"minAppVersion": "1.7.2",
-	"description": "글고침 - 소설, 장문 노트를 자동 분할해 한국어 맞춤법과 띄어쓰기를 일괄 검사하고, 본문 물결 밑줄, 폴더 화수별 요약, 문장부호 통일, 자동 백업을 제공합니다.",
+	"description": "Check Korean spelling and spacing in long notes and whole folders, with inline underlines, exception dictionaries, punctuation unification, and automatic backups.",
 	"author": "MoonKata",
 	"isDesktopOnly": true,
 	"fundingUrl": "https://buymeacoffee.com/moonju"
