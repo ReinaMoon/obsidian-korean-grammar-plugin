@@ -3,7 +3,7 @@
 	"name": "글고침 — 한국어 장문 맞춤법 검사기",
 	"version": "1.2.4",
 	"minAppVersion": "1.7.2",
-	"description": "소설·장문 노트를 자동 분할해 한국어 맞춤법과 띄어쓰기를 일괄 검사하고, 본문 물결 밑줄·폴더 화수별 요약·문장부호 통일·자동 백업을 제공합니다.",
+	"description": "소설, 장문 노트를 자동 분할해 한국어 맞춤법과 띄어쓰기를 일괄 검사하고, 본문 물결 밑줄, 폴더 화수별 요약, 문장부호 통일, 자동 백업을 제공합니다.",
 	"author": "MoonKata",
 	"isDesktopOnly": true,
 	"fundingUrl": "https://buymeacoffee.com/moonju"

@@ -933,7 +933,7 @@ class MoonKataSpellerView extends ItemView {
 
       const existing = this.plugin.app.vault.getAbstractFileByPath(combinedPath);
       if (existing instanceof TFile) {
-        await this.plugin.app.vault.modify(existing, sections.join('\n'));
+        await this.plugin.app.vault.process(existing, () => sections.join('\n'));
       } else {
         await this.plugin.app.vault.create(combinedPath, sections.join('\n'));
       }
