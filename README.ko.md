@@ -16,12 +16,21 @@
 ### 폴더 일괄 검사 · 화수별 요약
 ![폴더 일괄 검사 화수별 요약 화면](screenshots/screenshot-2.png)
 
-## 설치 방법 (ZIP 바로 설치)
+## 설치 방법
+
+### 커뮤니티 플러그인에서 설치 (권장)
+
+1. 옵시디언에서 **설정 → 커뮤니티 플러그인**을 엽니다. 제한 모드가 켜져 있으면 해제합니다.
+2. 커뮤니티 플러그인 항목의 **탐색**을 누릅니다.
+3. `MoonKata Korean Spellchecker`를 검색해 선택합니다.
+4. **설치**를 누르고, 설치가 끝나면 **활성화**를 누릅니다.
+
+### 수동 설치
 
 1. `manifest.json`, `main.js`, `styles.css` 파일이 들어 있는 `moonkata-speller` 폴더를 보관함의 `.obsidian/plugins/moonkata-speller/` 경로에 넣습니다.
 2. 옵시디언 **설정 → 커뮤니티 플러그인**에서 제한 모드 해제 후 새로고침하여 **MoonKata Korean Spellchecker**를 활성화합니다.
 
-## GitHub 템플릿(`obsidian-sample-plugin`)으로 직접 빌드하기
+### GitHub 템플릿(`obsidian-sample-plugin`)으로 직접 빌드하기
 
 ```bash
 npm install

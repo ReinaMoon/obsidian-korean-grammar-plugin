@@ -33,9 +33,12 @@ Exception dictionaries are `.md` files by default: write one word or phrase per 
 
 ## Installation
 
-### From the community directory
+### From Community plugins (recommended)
 
-Search for **MoonKata Korean Spellchecker** under **Settings → Community plugins** and install it there.
+1. In Obsidian, open **Settings → Community plugins**. If restricted mode is on, turn it off.
+2. Next to **Community plugins**, select **Browse**.
+3. Search for `MoonKata Korean Spellchecker` and select it.
+4. Select **Install**, then **Enable**.
 
 ### Manual installation
 
